@@ -4,7 +4,12 @@ import { NextResponse, type NextRequest } from "next/server";
 
 // Rafraîchit la session Supabase à chaque requête (pattern @supabase/ssr),
 // et protège les pages de l'app : sans session → /login.
-const PUBLIC_PATHS = ["/login", "/demo", "/api/health"];
+// GARDE DE CONSENTEMENT : un compte authentifié SANS consentement parental
+// enregistré (élève arrivé par « Continue with Google ») est renvoyé vers
+// /consent tant qu'il n'a pas fourni l'email du parent + le consentement. La
+// création par email/mot de passe capture déjà le consentement au formulaire ;
+// cette garde ferme le chemin Google pour un produit destiné à des mineurs.
+const PUBLIC_PATHS = ["/login", "/demo", "/api/health", "/auth/callback"];
 
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -38,6 +43,24 @@ export async function middleware(request: NextRequest) {
     url.pathname = "/login";
     url.searchParams.set("next", pathname);
     return NextResponse.redirect(url);
+  }
+
+  // Garde de consentement : compte connecté mais sans consentement parental
+  // enregistré → /consent (sauf sur /consent lui-même et les routes API/publiques).
+  if (user && !isApi && !isPublic && pathname !== "/consent") {
+    const { data: prof } = await supabase
+      .from("student_profiles")
+      .select("parent_consent_at")
+      .eq("user_id", user.id)
+      .maybeSingle();
+    // Consentement absent (nouvel élève Google) → étape de consentement obligatoire.
+    // Si le profil n'existe pas encore, on laisse passer (le trigger le crée juste après).
+    if (prof && !prof.parent_consent_at) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/consent";
+      url.search = "";
+      return NextResponse.redirect(url);
+    }
   }
 
   return response;
