@@ -1,7 +1,7 @@
 // PROGRESS CHECK d'une matière : GET = historique + courbe + ce qui sera testé ;
 // POST = génère un re-test espacé (concepts de plusieurs leçons, sans répétition).
 import { NextRequest, NextResponse } from "next/server";
-import { requireUser } from "@/lib/routeAuth";
+import { requireUser, subjectLevel } from "@/lib/routeAuth";
 import { SUBJECT_KEYS, getSubjectBoard, type SubjectKey } from "@/lib/subjects";
 import { askClaude, extractJson } from "@/lib/claude";
 import { quizSystem } from "@/lib/prompts";
@@ -84,7 +84,7 @@ export async function POST(_req: NextRequest, ctx: { params: Promise<{ key: stri
 
   try {
     const raw = await askClaude({
-      system: quizSystem(auth.firstName, auth.style, subj, concepts, auth.currentGrade) + progressAddendum(concepts, asked),
+      system: quizSystem(auth.firstName, auth.style, subj, concepts, await subjectLevel(auth.sb, auth.user.id, key, auth.currentGrade)) + progressAddendum(concepts, asked),
       content: `PROGRESS CHECK — ${subj.board} ${key}\n\nÉcris les ${concepts.length} questions de re-test (une par concept).`,
       maxTokens: 3500,
       effort: "low",

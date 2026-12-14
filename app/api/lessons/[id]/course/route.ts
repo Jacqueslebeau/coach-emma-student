@@ -5,7 +5,7 @@
 // et remplace silencieusement le cours en base — le client re-synchronise.
 import { NextRequest, NextResponse } from "next/server";
 import { after } from "next/server";
-import { requireUser, getOwnedLesson } from "@/lib/routeAuth";
+import { requireUser, getOwnedLesson, subjectLevel } from "@/lib/routeAuth";
 import { touchSession, sessionElapsedMin } from "@/lib/sessionTrack";
 import { getSubjectBoard } from "@/lib/subjects";
 import { askClaude, extractJson } from "@/lib/claude";
@@ -42,7 +42,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   const elapsed = await sessionElapsedMin({ sb: auth.sb, userId: auth.user.id, kind: "lesson", refId: id });
 
   try {
-    const sys = courseSystem(auth.firstName, auth.style, subj, mode, concepts) + sessionClock("tutoring", elapsed);
+    const sys = courseSystem(auth.firstName, auth.style, subj, mode, concepts, await subjectLevel(auth.sb, auth.user.id, lesson.subject, auth.currentGrade)) + sessionClock("tutoring", elapsed);
     const common = { content: userMsg, effort: "low" as const, lessonId: id, userId: auth.user.id, sb: auth.sb };
 
     let course: Course;

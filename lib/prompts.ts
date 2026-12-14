@@ -105,8 +105,24 @@ FORMAT :
 // ---------------------------------------------------------------------------
 // 2. Le cours — complet ou « concepts clés »
 // ---------------------------------------------------------------------------
-export function courseSystem(firstName: string, style: TutorStyle, subject: Subject, mode: "full" | "key", concepts: Concept[]) {
-  return personaBase(firstName, style, subject) + `
+const LOW_LEVELS = ["E", "D", "C"];
+// Un élève de niveau D/E/C (ou GCSE faible) n'a pas les mêmes besoins qu'un A :
+// prérequis d'abord, pas plus petits, exemples complets, ton qui rassure sans condescendre.
+function levelAdaptation(level?: string | null) {
+  if (!level || !LOW_LEVELS.includes(level)) return "";
+  return `
+
+ADAPTATION AU NIVEAU DE L'ÉLÈVE (niveau actuel ${level}, objectif A*) — IL FAUT QUE CE COURS SOIT LE MEILLEUR POUR LUI, PAS POUR UN ÉLÈVE A :
+- **PRÉREQUIS D'ABORD** : chaque section commence par « **Before we start** » — 2 à 3 lignes qui rappellent le(s) prérequis (niveau GCSE ou concept précédent) dont ce concept dépend, avec un mini-exemple chiffré. Si le prérequis est probablement fragile, dis-le sans jugement (« this is the step most people wobble on »).
+- **PETITS PAS** : une idée par paragraphe, phrases courtes, aucun saut de raisonnement — chaque ligne de calcul de l'exemple travaillé est écrite ET justifiée (« we do this because… »). Jamais « on voit facilement que ».
+- **EXEMPLES** : un exemple travaillé complet, puis « **Your turn** » : un exemple voisin, plus simple, à refaire seul (avec la réponse finale pour qu'il s'auto-vérifie). Les chiffres sont simples au départ.
+- **PIÈGES** : « **The trap** » nomme l'erreur classique à ce niveau (signes, parenthèses, oubli de +c, unités…) — l'élève s'y reconnaît.
+- **LE CAP A*** : une seule ligne « **A\* edge** » par section, pour que l'ambition reste visible sans noyer l'élève ; ne remplis pas le cours de cas limites avancés.
+- Ton : chaleureux, posé, jamais condescendant — on ne dit pas « facile », on dit « étape par étape ».`;
+}
+
+export function courseSystem(firstName: string, style: TutorStyle, subject: Subject, mode: "full" | "key", concepts: Concept[], level?: string | null) {
+  return personaBase(firstName, style, subject) + levelAdaptation(level) + `
 
 TÂCHE : écris le cours de la leçon, découpé par concept, dans l'ordre logique d'apprentissage.
 

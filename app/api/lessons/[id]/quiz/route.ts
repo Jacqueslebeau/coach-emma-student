@@ -1,6 +1,6 @@
 // Questions de vérification de maîtrise (diagnostic concept par concept).
 import { NextRequest, NextResponse } from "next/server";
-import { requireUser, getOwnedLesson } from "@/lib/routeAuth";
+import { requireUser, getOwnedLesson, subjectLevel } from "@/lib/routeAuth";
 import { touchSession, sessionElapsedMin } from "@/lib/sessionTrack";
 import { getSubjectBoard } from "@/lib/subjects";
 import { askClaude, extractJson } from "@/lib/claude";
@@ -41,7 +41,7 @@ export async function POST(_req: NextRequest, ctx: { params: Promise<{ id: strin
 
   try {
     const raw = await askClaude({
-      system: quizSystem(auth.firstName, auth.style, subj, concepts, auth.currentGrade) + askedBlock(asked.slice(0, 40)) + sessionClock("tutoring", elapsed),
+      system: quizSystem(auth.firstName, auth.style, subj, concepts, await subjectLevel(auth.sb, auth.user.id, lesson.subject, auth.currentGrade)) + askedBlock(asked.slice(0, 40)) + sessionClock("tutoring", elapsed),
       content: `LEÇON : ${lesson.title}\nTOPIC : ${lesson.spec_topic || "—"}\n\nÉcris les 5 questions de vérification.`,
       maxTokens: 2500,
       // un peu de variété pour ne pas retomber sur les mêmes questions au 2e passage

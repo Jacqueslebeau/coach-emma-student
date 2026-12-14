@@ -44,3 +44,15 @@ export async function getOwnedLesson(sb: SupabaseClient, lessonId: string, userI
     .maybeSingle();
   return data;
 }
+
+// Niveau de l'élève DANS cette matière (inscription) — c'est lui qui calibre
+// cours et questions ; le niveau du profil n'est qu'un repli.
+export async function subjectLevel(sb: SupabaseClient, userId: string, subject: string, fallback: string | null) {
+  const { data } = await sb
+    .from("subject_enrolments")
+    .select("current_grade, baseline_grade")
+    .eq("user_id", userId)
+    .eq("subject", subject)
+    .maybeSingle();
+  return ((data?.current_grade || data?.baseline_grade) as string | null) || fallback;
+}

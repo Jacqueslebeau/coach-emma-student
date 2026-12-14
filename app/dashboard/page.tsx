@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { SUBJECTS, SUBJECT_KEYS, type SubjectKey } from "@/lib/subjects";
+import { ALEVEL_GRADES, gcseToStart } from "@/lib/grades";
 import TopicCard, { type TopicPaper } from "@/components/TopicCard";
 import ParentPanel from "@/components/ParentPanel";
 import IntegrationsPanel from "@/components/IntegrationsPanel";
@@ -146,6 +147,24 @@ export default function Dashboard() {
     };
   })();
 
+  // « MATHS D'ABORD » : la matière au plus gros écart niveau actuel → objectif
+  // reçoit la priorité quotidienne (seulement si l'écart est net et unique).
+  const focus = (() => {
+    const gaps = data.enrolments
+      .map((e) => {
+        const cur = e.current_grade || e.baseline_grade || (e.gcse_grade ? gcseToStart(e.gcse_grade) : null);
+        const ci = cur ? (ALEVEL_GRADES as readonly string[]).indexOf(cur) : -1;
+        const ti = (ALEVEL_GRADES as readonly string[]).indexOf(e.target_grade || "A*");
+        return ci >= 0 && ti >= 0 ? { e, cur: cur as string, gap: ti - ci } : null;
+      })
+      .filter((g): g is { e: Enrolment; cur: string; gap: number } => g !== null)
+      .sort((a, b) => b.gap - a.gap);
+    if (gaps.length < 2 || gaps[0].gap < 2 || gaps[0].gap <= gaps[1].gap) return null;
+    return gaps[0];
+  })();
+  const focusLabel = focus ? SUBJECTS[focus.e.subject as SubjectKey]?.labelEn || focus.e.subject : "";
+  if (focus && nextStep.href === "/lesson/new") nextStep.href = `/lesson/new?subject=${focus.e.subject}`;
+
   return (
     <div>
       <BackLink fallback="/" />
@@ -167,6 +186,18 @@ export default function Dashboard() {
         </div>
         <Link href={nextStep.href} className="btn-amber !py-2.5 !px-5 shrink-0">{nextStep.cta}</Link>
       </div>
+
+      {focus && (
+        <div className="card p-4 mt-4 flex items-center gap-3 flex-wrap">
+          <span className="text-2xl">🎯</span>
+          <p className="flex-1 min-w-[220px] text-sm">
+            <span className="font-semibold">Your focus: {focusLabel}.</span>{" "}
+            It's your biggest gap ({focus.cur} → {focus.e.target_grade || "A*"}), so it gets your first session every day.
+            The other subjects tick over — {focusLabel} is where the grades are won.
+          </p>
+          <Link href={`/matiere/${focus.e.subject}`} className="text-sm font-semibold text-indigo hover:underline shrink-0">Open {focusLabel} →</Link>
+        </div>
+      )}
 
       {/* ============ CARTE HÉRO — démarrer un tutoring ============ */}
       <div className="card p-6 mt-6 flex items-center gap-5 flex-wrap relative">
