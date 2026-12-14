@@ -11,6 +11,7 @@ import { SUBJECTS, type SubjectKey } from "@/lib/subjects";
 import { gcseToStart, allowedTargets } from "@/lib/grades";
 import SubjectSetup from "@/components/SubjectSetup";
 import TopicCard from "@/components/TopicCard";
+import ProgressCard from "@/components/ProgressCard";
 
 type Plan = {
   headline?: string;
@@ -211,6 +212,8 @@ export default function SubjectDashboard({ params }: { params: Promise<{ subject
         </p>
       </section>
       )}
+
+      {e && <ProgressCard subject={subject} />}
 
       {/* ============ PLAN D'ACTION ============ */}
       <section className="mt-6">

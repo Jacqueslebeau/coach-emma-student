@@ -5,6 +5,7 @@ import { touchSession, sessionElapsedMin } from "@/lib/sessionTrack";
 import { getSubjectBoard } from "@/lib/subjects";
 import { askClaude, extractJson } from "@/lib/claude";
 import { quizSystem , sessionClock } from "@/lib/prompts";
+import { askedBlock } from "@/lib/progress";
 import type { Concept, QuizQuestion } from "@/lib/types";
 
 export const maxDuration = 120;
@@ -22,9 +23,25 @@ export async function POST(_req: NextRequest, ctx: { params: Promise<{ id: strin
   // L'horloge d'Emma : minutes ecoulees dans la seance de tutorat en cours.
   const elapsed = await sessionElapsedMin({ sb: auth.sb, userId: auth.user.id, kind: "lesson", refId: id });
 
+  // Questions déjà posées sur CETTE leçon (quiz précédents, remédiations) : jamais répétées.
+  const { data: prior } = await auth.sb
+    .from("attempts")
+    .select("payload")
+    .eq("lesson_id", id)
+    .eq("user_id", auth.user.id)
+    .in("kind", ["quiz", "remediation"])
+    .order("created_at", { ascending: false })
+    .limit(10);
+  const asked: string[] = [];
+  for (const a of prior || []) {
+    for (const q of ((a.payload as { questions?: { question?: string }[] })?.questions || [])) {
+      if (q.question) asked.push(String(q.question).replace(/\s+/g, " ").slice(0, 180));
+    }
+  }
+
   try {
     const raw = await askClaude({
-      system: quizSystem(auth.firstName, auth.style, subj, concepts, auth.currentGrade) + sessionClock("tutoring", elapsed),
+      system: quizSystem(auth.firstName, auth.style, subj, concepts, auth.currentGrade) + askedBlock(asked.slice(0, 40)) + sessionClock("tutoring", elapsed),
       content: `LEÇON : ${lesson.title}\nTOPIC : ${lesson.spec_topic || "—"}\n\nÉcris les 5 questions de vérification.`,
       maxTokens: 2500,
       // un peu de variété pour ne pas retomber sur les mêmes questions au 2e passage
