@@ -149,17 +149,12 @@ export default function TopicCard({ lesson, masteryRows, papers, coachedIds, ses
           <button onClick={() => { setReportsOpen(false); setStartOpen((o) => !o); }} className="btn-amber !py-2 !px-5">Start ▾</button>
           {startOpen && (
             <div className="absolute right-0 top-full mt-2 w-72 bg-white border border-line rounded-xl shadow-lg z-20 overflow-hidden py-1">
-              {lessonDone ? (
-                <div className="px-4 py-2.5 opacity-50 cursor-not-allowed">
-                  <p className="text-sm font-semibold">🔒 Lesson</p>
-                  <p className="text-[11.5px] text-faint">Lesson already done for this topic</p>
-                </div>
-              ) : (
-                <Link href={`/lesson/${lesson.id}`} className="block px-4 py-2.5 hover:bg-indigo-soft">
-                  <p className="text-sm font-semibold">📖 Lesson</p>
-                  <p className="text-[11.5px] text-faint">Continue the lesson</p>
-                </Link>
-              )}
+              <Link href={`/lesson/${lesson.id}`} className="block px-4 py-2.5 hover:bg-indigo-soft">
+                <p className="text-sm font-semibold">📖 Lesson</p>
+                <p className="text-[11.5px] text-faint">
+                  {lessonDone ? "Done ✓ — replay it as often as you like" : "Continue the lesson"}
+                </p>
+              </Link>
               {todoPapers[0] ? (
                 <Link href={`/paper/${todoPapers[0].id}`} className="block px-4 py-2.5 hover:bg-indigo-soft">
                   <p className="text-sm font-semibold">📝 Past paper (to do)</p>

@@ -119,6 +119,33 @@ export default function Dashboard() {
   const enrolledKeys = new Set(data.enrolments.map((e) => e.subject));
   const legacyKeys = Object.keys(data.by_subject).filter((k) => !enrolledKeys.has(k));
 
+  // « TA PROCHAINE ÉTAPE » : une seule chose à faire, jamais un choix à
+  // trancher. On suit le cycle du topic le plus récent qui a une suite :
+  // débrief du paper noté → paper à faire → reprise de la leçon.
+  const nextStep = (() => {
+    for (const l of data.lessons) {
+      const ps = (data.papers || []).filter((p) => p.lesson_id === l.id);
+      const marked = ps.filter((p) => p.awarded !== null && !coachedIds.has(p.id));
+      if (marked.length) {
+        return { icon: "🎙", title: `Debrief your paper with Emma — ${l.title}`, hint: "Your paper is marked. Emma has your results and will coach you on it.", href: `/paper/${marked[marked.length - 1].id}`, cta: "Start the coaching →" };
+      }
+      const todo = ps.filter((p) => p.awarded === null);
+      if (todo.length) {
+        return { icon: "📝", title: `Do your past paper — ${l.title}`, hint: "Online, or print it and upload a photo of your script.", href: `/paper/${todo[0].id}`, cta: "Open my paper →" };
+      }
+      if (l.stage !== "done" && ps.length === 0) {
+        return { icon: "▶", title: `Continue your lesson — ${l.title}`, hint: "Pick up where you left off. Take your time.", href: `/lesson/${l.id}`, cta: "Continue →" };
+      }
+    }
+    return {
+      icon: "🚀",
+      title: data.lessons.length === 0 ? "Start your first lesson" : "Start a new topic",
+      hint: data.lessons.length === 0 ? "Emma will teach you one topic at a time." : "Everything so far is done — pick the next topic.",
+      href: "/lesson/new",
+      cta: "Start a lesson →",
+    };
+  })();
+
   return (
     <div>
       <BackLink fallback="/" />
@@ -128,6 +155,17 @@ export default function Dashboard() {
           <h1 className="font-serif font-black text-3xl text-indigo-deep">My space</h1>
           <p className="text-muted mt-1">Hi {data.first_name || "champ"} 👋 — your tutorings, your topics, your progress.</p>
         </div>
+      </div>
+
+      {/* ============ TA PROCHAINE ÉTAPE — une seule chose à faire ============ */}
+      <div className="card p-5 mt-6 border-amber bg-amber-soft/30 flex items-center gap-4 flex-wrap">
+        <span className="text-3xl">{nextStep.icon}</span>
+        <div className="flex-1 min-w-[220px]">
+          <p className="text-[11px] font-mono uppercase tracking-wider text-amber font-semibold">Your next step</p>
+          <h2 className="font-serif font-semibold text-lg leading-snug">{nextStep.title}</h2>
+          <p className="text-sm text-muted mt-0.5">{nextStep.hint}</p>
+        </div>
+        <Link href={nextStep.href} className="btn-amber !py-2.5 !px-5 shrink-0">{nextStep.cta}</Link>
       </div>
 
       {/* ============ CARTE HÉRO — démarrer un tutoring ============ */}

@@ -35,8 +35,18 @@ export function allowedTargets(currentGrade?: string | null): ALevelGrade[] {
 // Mois restants avant la session d'examen ("2027-06") — plancher 0.
 export function monthsToExam(examDate?: string | null): number | null {
   if (!examDate) return null;
-  const m = /^(\d{4})-(\d{2})/.exec(examDate);
-  if (!m) return null;
+  // Accepte « 2027-06 » ET le texte saisi à l'inscription (« June 2027 »).
+  let year: number, month: number;
+  const iso = /^(\d{4})-(\d{2})/.exec(examDate);
+  if (iso) {
+    year = Number(iso[1]); month = Number(iso[2]) - 1;
+  } else {
+    const y = /(\d{4})/.exec(examDate);
+    const mi = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+      .findIndex((m) => examDate.toLowerCase().includes(m));
+    if (!y || mi < 0) return null;
+    year = Number(y[1]); month = mi;
+  }
   const now = new Date();
-  return Math.max(0, (Number(m[1]) - now.getFullYear()) * 12 + (Number(m[2]) - 1 - now.getMonth()));
+  return Math.max(0, (year - now.getFullYear()) * 12 + (month - now.getMonth()));
 }

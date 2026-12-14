@@ -24,6 +24,24 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   const subj = getSubjectBoard(lesson.subject, lesson.exam_board, auth.contentLang);
   const concepts = (lesson.concepts || []) as Concept[];
 
+  // La leçon se rejoue à volonté : si elle a déjà un past paper, la rejouer
+  // ne fabrique pas un nouveau paper à chaque passage (les variantes se
+  // demandent explicitement depuis la page du paper).
+  if (body?.assign === true) {
+    const { data: existing } = await auth.sb
+      .from("attempts")
+      .select("id")
+      .eq("lesson_id", id)
+      .eq("user_id", auth.user.id)
+      .eq("kind", "exercise")
+      .order("created_at", { ascending: false })
+      .limit(1);
+    if (existing?.length) {
+      await auth.sb.from("lessons").update({ stage: "done" }).eq("id", id);
+      return NextResponse.json({ attempt_id: existing[0].id, reused: true });
+    }
+  }
+
   // Concepts à prioriser : ceux demandés (redo), sinon les fragiles/non acquis.
   let focusKeys = requestedKeys.filter((k) => concepts.some((c) => c.key === k));
   if (!focusKeys.length) {

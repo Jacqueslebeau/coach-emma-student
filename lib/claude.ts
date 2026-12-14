@@ -41,28 +41,43 @@ export async function askClaude(opts: {
     },
   ];
 
-  const r = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "x-api-key": key,
-      "anthropic-version": "2023-06-01",
-      "content-type": "application/json",
-    },
-    // NB : `temperature` n'est plus accepté par claude-sonnet-5 (HTTP 400
-    // "temperature is deprecated for this model") — l'option est ignorée.
-    body: JSON.stringify({
-      model: opts.model || MODEL,
-      max_tokens: Math.max(opts.maxTokens ?? 4000, MIN_MAX_TOKENS),
-      ...(opts.effort ? { output_config: { effort: opts.effort } } : {}),
-      system: opts.system,
-      messages,
-    }),
+  // NB : `temperature` n'est plus accepté par claude-sonnet-5 (HTTP 400
+  // "temperature is deprecated for this model") — l'option est ignorée.
+  const payload = JSON.stringify({
+    model: opts.model || MODEL,
+    max_tokens: Math.max(opts.maxTokens ?? 4000, MIN_MAX_TOKENS),
+    ...(opts.effort ? { output_config: { effort: opts.effort } } : {}),
+    system: opts.system,
+    messages,
   });
 
-  if (!r.ok) {
-    const errText = await r.text().catch(() => "");
-    await logRun(opts, null, "error", `HTTP ${r.status} ${errText.slice(0, 300)}`);
-    throw new Error(`Claude HTTP ${r.status}`);
+  // Surcharge / panne passagère (429, 5xx, 529, réseau) : 2 nouvelles
+  // tentatives discrètes avant d'échouer — l'élève ne voit rien.
+  let r: Response | null = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      r = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+        body: payload,
+      });
+      if (r.ok || !(r.status === 429 || r.status >= 500)) break;
+    } catch {
+      r = null;
+    }
+    if (attempt < 2) await new Promise((res) => setTimeout(res, 1200 * (attempt + 1)));
+  }
+
+  if (!r || !r.ok) {
+    const status = r?.status ?? 0;
+    const errText = r ? await r.text().catch(() => "") : "network error";
+    // Le détail technique reste dans le journal ; l'élève ne lit JAMAIS « HTTP 401 ».
+    await logRun(opts, null, "error", `HTTP ${status} ${errText.slice(0, 300)}`);
+    throw new Error(
+      status === 401 || status === 403
+        ? "Emma is taking a short break while we fix something on our side. Please try again in a few minutes."
+        : "Emma is very busy right now — please try again in a moment."
+    );
   }
   const d = await r.json();
   const text: string = d?.content?.find((b: { type: string }) => b.type === "text")?.text || "";

@@ -177,11 +177,12 @@ export default function LessonPage() {
   // FIN DE LEÇON (nouveau format) : Emma ASSIGNE le past paper — il se fait
   // à part (en ligne ou imprimé), visible dans My space, débriefé ensuite.
   const finishLesson = run(async () => {
-    const d = await api<{ attempt_id: string }>(`/api/lessons/${id}/exercises`, {
+    const d = await api<{ attempt_id: string; reused?: boolean }>(`/api/lessons/${id}/exercises`, {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ concept_keys: [], variant: false, assign: true }),
     });
-    setAssignedPaper(d.attempt_id);
+    // Leçon rejouée : le paper existe déjà, on ne l'annonce pas comme nouveau.
+    setAssignedPaper(d.reused ? null : d.attempt_id);
     await refresh();
     setPhase("done");
     window.scrollTo(0, 0);
@@ -553,6 +554,29 @@ export default function LessonPage() {
               </ul>
             </div>
           )}
+          {/* REJOUER À VOLONTÉ : la leçon n'est jamais verrouillée. */}
+          <div className="card p-6">
+            <h3 className="font-serif font-semibold text-lg">Replay this lesson — as often as you like</h3>
+            <p className="text-sm text-muted mt-1">
+              Go back over it whenever something feels shaky: read it again, listen to Emma, or retake the mastery check.
+            </p>
+            <div className="flex flex-wrap gap-3 mt-4">
+              <button
+                onClick={() => {
+                  const c = lesson.course || {};
+                  const existing = c.full?.sections?.length ? c.full : c.key?.sections?.length ? c.key : null;
+                  if (existing) { setCourse(existing); setPhase("course"); } else setPhase("course-choice");
+                  window.scrollTo(0, 0);
+                }}
+                className="btn-primary"
+              >
+                📖 Read / listen again
+              </button>
+              <button onClick={startQuiz} disabled={busy} className="btn-ghost disabled:opacity-60">
+                🎯 Retake the mastery check
+              </button>
+            </div>
+          </div>
           <div className="flex gap-3">
             <Link href="/dashboard" className="btn-primary">Back to My space</Link>
             {detail && <Link href={`/matiere/${detail.lesson.subject}`} className="btn-ghost">Subject console →</Link>}
